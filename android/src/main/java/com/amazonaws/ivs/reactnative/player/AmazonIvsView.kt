@@ -199,12 +199,24 @@ class AmazonIvsView(private val context: ThemedReactContext) : FrameLayout(conte
     serviceIntent.putExtra(IVSBackgroundService.NOTIFICATION_TEXT, this.notificationText)
 
     ContextCompat.startForegroundService(context, serviceIntent)
+    backgroundServiceStarted = true
   }
 
+  // Stop behind the pending start so the service calls startForeground first.
+  private var backgroundServiceStarted = false
+
   private fun stopBackgroundService() {
+    if (!backgroundServiceStarted) return
+    backgroundServiceStarted = false
     val context = context.applicationContext
-    val serviceIntent = Intent(context, IVSBackgroundService::class.java)
-    context.stopService(serviceIntent)
+    val stopIntent = Intent(context, IVSBackgroundService::class.java)
+      .setAction(IVSBackgroundService.ACTION_STOP)
+    try {
+      context.startService(stopIntent)
+    } catch (e: IllegalStateException) {
+      // A background app may not start services; the running one stops directly.
+      context.stopService(Intent(context, IVSBackgroundService::class.java))
+    }
   }
 
   fun setStreamUrl(streamUrl: String) {
